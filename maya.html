@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Maya’s Hunt</title>
+  
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ff0066"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="OIMA-192.png">
+  <link rel="apple-touch-icon" href="OIMA-192.png">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #f9f6f0;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+    #title {
+      text-align: center;
+      padding: 20px 0 10px 0;
+      font-size: 3.2em;
+      font-family: 'Comic Sans MS', 'Marker Felt', 'Chalkboard SE', 'sans-serif';
+      color: #ff0066;
+      text-shadow: 
+        0 0 8px #00ffe7,
+        0 0 16px #ffdd00,
+        2px 2px 4px rgba(0,0,0,0.3);
+      letter-spacing: 1.5px;
+      animation: pulse 2.5s infinite ease-in-out;
+      line-height: 1.1;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    #ui {
+      text-align: center;
+      padding: 5px 0;
+      font-weight: bold;
+      color: #333;
+    }
+    #maya {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 160px;
+      height: auto;
+      z-index: 10;
+    }
+    .envelope {
+      position: absolute;
+      top: -60px;
+      width: 70px;
+      height: 70px;
+      object-fit: contain;
+      z-index: 5;
+    }
+    .sobre1 { filter: drop-shadow(0 0 6px rgba(76, 175, 80, 0.6)); }
+    .sobre2 { filter: drop-shadow(0 0 6px rgba(255, 193, 7, 0.6)); }
+    .sobre3 { filter: drop-shadow(0 0 8px rgba(244, 67, 54, 0.6)); }
+
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 25px;
+      z-index: 15;
+    }
+    .btn {
+      width: 60px;
+      height: 60px;
+      background: rgba(139,90,43,0.2);
+      border: 2px solid #8b5a2b;
+      border-radius: 50%;
+      color: #8b5a2b;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      pointer-events: auto;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(249,246,240,0.95);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      font-size: 28px;
+      color: #d32f2f;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #oima-logo {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      width: 40px;
+      height: auto;
+      opacity: 0.8;
+      z-index: 20;
+    }
+
+    #credit {
+      position: absolute;
+      bottom: 55px;
+      right: 10px;
+      font-size: 0.85em;
+      color: #8b5a2b;
+      opacity: 0.75;
+      z-index: 20;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 1px;
+      text-align: right;
+    }
+
+    @media (min-width: 768px) {
+      #controls { display: none; }
+      #oima-logo { width: 50px; }
+      #credit { 
+        bottom: 65px; 
+        font-size: 0.9em;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game">
+    <div id="title">Maya’s Hunt</div>
+    <div id="ui">
+      <div id="score">Score: 0</div>
+      <div id="timer">Time: 60</div>
+    </div>
+    <img id="maya" src="maya.jpg">
+    <div id="controls">
+      <div class="btn" id="left">←</div>
+      <div class="btn" id="right">→</div>
+    </div>
+    <img id="oima-logo" src="OIMA.png" alt="OIMA">
+    <div id="credit">by cipollinaaaaa</div>
+  </div>
+
+  <div id="overlay" onclick="startGame()">Click</div>
+
+  <audio id="bgMusic" src="mails dance.mp3" loop preload="auto"></audio>
+  <audio id="sound1" src="silbato.mp3" preload="auto"></audio>
+  <audio id="sound2" src="silbato2.mp3" preload="auto"></audio>
+  <audio id="sound3" src="silbato3.mp3" preload="auto"></audio>
+
+  <script>
+    const game = document.getElementById('game');
+    const maya = document.getElementById('maya');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const overlay = document.getElementById('overlay');
+    const leftBtn = document.getElementById('left');
+    const rightBtn = document.getElementById('right');
+
+    const bgMusic = document.getElementById('bgMusic');
+    const sound1 = document.getElementById('sound1');
+    const sound2 = document.getElementById('sound2');
+    const sound3 = document.getElementById('sound3');
+
+    let score = 0;
+    let timeLeft = 60;
+    let gameActive = false;
+    let mayaPos = 50;
+    let gameTimer, spawnTimer;
+
+    function startGame() {
+      if (gameActive) return;
+      score = 0;
+      timeLeft = 60;
+      gameActive = true;
+      scoreEl.textContent = `Score: ${score}`;
+      timerEl.textContent = `Time: ${timeLeft}`;
+      overlay.style.display = 'none';
+
+      bgMusic.play().catch(e => console.log("Audio autoplay blocked:", e));
+
+      document.querySelectorAll('.envelope').forEach(e => e.remove());
+
+      clearInterval(gameTimer);
+      gameTimer = setInterval(() => {
+        if (!gameActive) return;
+        timeLeft--;
+        timerEl.textContent = `Time: ${timeLeft}`;
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+
+      clearInterval(spawnTimer);
+      spawnTimer = setInterval(() => {
+        if (gameActive) createEnvelope();
+      }, 700);
+    }
+
+    function createEnvelope() {
+      const types = [
+        { src: 'sobre.jpg', points: 10, cls: 'sobre1' },
+        { src: 'sobre2.jpg', points: 15, cls: 'sobre2' },
+        { src: 'sobre3.jpg', points: 25, cls: 'sobre3' }
+      ];
+      const rand = Math.random();
+      let type;
+      if (rand < 0.6) type = types[0];
+      else if (rand < 0.85) type = types[1];
+      else type = types[2];
+
+      const env = document.createElement('img');
+      env.src = type.src;
+      env.className = 'envelope ' + type.cls;
+      env.dataset.points = type.points;
+      env.dataset.type = type.cls;
+      env.style.left = Math.random() * 90 + '%';
+      game.appendChild(env);
+
+      let y = -60;
+      const speed = 2 + Math.random() * 3;
+      const fall = setInterval(() => {
+        if (!gameActive) {
+          clearInterval(fall);
+          env.remove();
+          return;
+        }
+        y += speed;
+        env.style.top = y + 'px';
+
+        const m = maya.getBoundingClientRect();
+        const e = env.getBoundingClientRect();
+        if (e.bottom >= m.top && e.right >= m.left && e.left <= m.right) {
+          score += parseInt(env.dataset.points);
+          scoreEl.textContent = `Score: ${score}`;
+
+          if (env.dataset.type === 'sobre1') {
+            sound1.currentTime = 0;
+            sound1.play().catch(() => {});
+          } else if (env.dataset.type === 'sobre2') {
+            sound2.currentTime = 0;
+            sound2.play().catch(() => {});
+          } else if (env.dataset.type === 'sobre3') {
+            sound3.currentTime = 0;
+            sound3.play().catch(() => {});
+          }
+
+          env.remove();
+          clearInterval(fall);
+          return;
+        }
+
+        if (y > window.innerHeight) {
+          env.remove();
+          clearInterval(fall);
+        }
+      }, 30);
+    }
+
+    function move(dir) {
+      if (!gameActive) return;
+      mayaPos += (dir === 'left' ? -4 : 4);
+      mayaPos = Math.max(8, Math.min(92, mayaPos));
+      maya.style.left = mayaPos + '%';
+    }
+
+    function endGame() {
+      gameActive = false;
+      clearInterval(gameTimer);
+      clearInterval(spawnTimer);
+      bgMusic.pause();
+      overlay.innerHTML = `Game Over!<br>Final Score: ${score}`;
+      overlay.style.display = 'flex';
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft') move('left');
+      if (e.key === 'ArrowRight') move('right');
+    });
+
+    leftBtn.addEventListener('touchstart', () => move('left'));
+    rightBtn.addEventListener('touchstart', () => move('right'));
+  </script>
+
+  <!-- Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        // 🔁 REEMPLAZA "maya-hunt" POR EL NOMBRE DE TU REPOSITORIO
+        navigator.serviceWorker.register('/maya-hunt/sw.js')
+          .then(reg => console.log('SW registrado:', reg))
+          .catch(err => console.log('Error al registrar SW:', err));
+      });
+    }
+  </script>
+</body>
+</html>
